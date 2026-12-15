@@ -47,10 +47,11 @@ type ConsensusFork struct {
 	MinClientVersions map[string]string `json:"min_client_versions,omitempty"` // Map of client name to version
 }
 
-// ExecutionFork represents an execution layer fork with block number and timestamp.
+// ExecutionFork represents an execution layer fork with block number, timestamp and minimum client versions.
 type ExecutionFork struct {
-	Block     int64 `json:"block"`
-	Timestamp int64 `json:"timestamp"`
+	Block             int64             `json:"block"`
+	Timestamp         int64             `json:"timestamp"`
+	MinClientVersions map[string]string `json:"min_client_versions,omitempty"` // Map of client name to version
 }
 
 // BlobScheduleEntry represents a single entry in the blob schedule defining
@@ -237,8 +238,9 @@ func transformForks(cartForks cartographoor.Forks) Forks {
 		execution = make(map[string]ExecutionFork, len(cartForks.Execution))
 		for forkName, cartFork := range cartForks.Execution {
 			execution[forkName] = ExecutionFork{
-				Block:     cartFork.Block,
-				Timestamp: cartFork.Timestamp,
+				Block:             cartFork.Block,
+				Timestamp:         cartFork.Timestamp,
+				MinClientVersions: cartFork.MinClientVersions,
 			}
 		}
 	}

@@ -425,6 +425,10 @@ func TestTransformForks(t *testing.T) {
 						Block:     12965000,
 						Timestamp: 1628166822,
 					},
+					"amsterdam": {
+						Timestamp:         1797361944,
+						MinClientVersions: map[string]string{"geth": "1.17.11", "reth": "2.12.0"},
+					},
 				},
 			},
 			expected: Forks{
@@ -443,6 +447,10 @@ func TestTransformForks(t *testing.T) {
 					"london": {
 						Block:     12965000,
 						Timestamp: 1628166822,
+					},
+					"amsterdam": {
+						Timestamp:         1797361944,
+						MinClientVersions: map[string]string{"geth": "1.17.11", "reth": "2.12.0"},
 					},
 				},
 			},
@@ -499,6 +507,7 @@ func TestTransformForks(t *testing.T) {
 					require.True(t, exists, "execution fork %s should exist", name)
 					assert.Equal(t, expectedFork.Block, actualFork.Block)
 					assert.Equal(t, expectedFork.Timestamp, actualFork.Timestamp)
+					assert.Equal(t, expectedFork.MinClientVersions, actualFork.MinClientVersions)
 				}
 			}
 		})

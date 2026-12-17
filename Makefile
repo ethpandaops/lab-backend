@@ -42,7 +42,9 @@ GITHUB_API = github_api() { \
 	while :; do \
 		response=$$(printf '%s\n' "$${GITHUB_TOKEN:+Authorization: Bearer $$GITHUB_TOKEN}" | \
 			curl -sS --connect-timeout 10 --max-time 60 -w '\n%{http_code}' -H @- "$$url"); \
+		curl_exit=$$?; \
 		status=$$(printf '%s\n' "$$response" | tail -n 1); \
+		[ "$$curl_exit" -eq 0 ] || status=000; \
 		body=$$(printf '%s\n' "$$response" | sed '$$d'); \
 		case "$$status" in \
 			2??) printf '%s\n' "$$body"; return 0 ;; \

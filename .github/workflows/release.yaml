@@ -173,10 +173,10 @@ jobs:
           goreleaser-artifacts: dist/artifacts.json
           mirror: "false"
 
-      # A run that pushed its tag but failed before publishing the release
-      # removes the tag, so a re-run reuses the version number.
+      # A run that pushed its tag but failed or was cancelled before publishing
+      # the release removes the tag, so a re-run reuses the version number.
       - name: Remove tag without a release
-        if: failure() && steps.push-tag.outcome == 'success'
+        if: (failure() || cancelled()) && steps.push-tag.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

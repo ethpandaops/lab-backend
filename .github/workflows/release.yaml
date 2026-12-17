@@ -101,16 +101,6 @@ jobs:
           echo "TAG_NAME=$TAG_NAME" >> $GITHUB_ENV
           echo "RELEASE_SUFFIX=$RELEASE_SUFFIX" >> $GITHUB_ENV
 
-      # Tags pushed with GITHUB_TOKEN do not trigger the tag-push path of
-      # this workflow, so the dispatch paths never double-build.
-      - name: Create and push tag
-        if: github.event_name != 'push'
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git tag "$TAG_NAME"
-          git push origin "$TAG_NAME"
-
       - name: Set up Go
         uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
         with:
@@ -126,6 +116,8 @@ jobs:
         run: sudo apt-get -y install make
 
       - name: Download and setup frontend
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: FRONTEND_TAG=$FRONTEND_TAG make setup-frontend
 
       - name: Set up QEMU
@@ -149,6 +141,19 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      # Pushed only once everything GoReleaser needs is in place, so a failed
+      # setup step leaves no tag without a release. Tags pushed with
+      # GITHUB_TOKEN do not trigger the tag-push path of this workflow, so the
+      # dispatch paths never double-build.
+      - name: Create and push tag
+        id: push-tag
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag "$TAG_NAME"
+          git push origin "$TAG_NAME"
+
       - name: Run GoReleaser in Docker
         run: |
           docker run --rm \
@@ -167,6 +172,22 @@ jobs:
         with:
           goreleaser-artifacts: dist/artifacts.json
           mirror: "false"
+
+      # A run that pushed its tag but failed before publishing the release
+      # removes the tag, so a re-run reuses the version number.
+      - name: Remove tag without a release
+        if: failure() && steps.push-tag.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG_NAME" 2>&1); then
+            echo "Release $TAG_NAME exists, keeping its tag"
+          elif echo "$out" | grep -q 'HTTP 404'; then
+            git push origin ":refs/tags/$TAG_NAME"
+          else
+            echo "$out" >&2
+            exit 1
+          fi
 
   # Separate job, so "Re-run failed jobs" retries only the mirror and never
   # rebuilds the images.

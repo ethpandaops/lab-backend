@@ -19,6 +19,8 @@ jobs:
       - uses: ./.github/workflows/go-setup
 
       - name: Build (downloads frontend)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: make build
 
       - name: Run tests

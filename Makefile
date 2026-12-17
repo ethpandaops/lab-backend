@@ -32,6 +32,32 @@ FRONTEND_TARGET ?= web/frontend
 FRONTEND_VERSION_FILE ?= .tmp/frontend-version.txt
 GITHUB_REPO ?= ethpandaops/lab
 
+# Shell function that prints a GitHub API response, authenticated with
+# GITHUB_TOKEN when it is set (unauthenticated calls share a 60 requests/hour
+# limit per IP, which CI runners exhaust). It retries rate limits, server errors
+# and network failures briefly, then fails with the HTTP status and body.
+GITHUB_API = github_api() { \
+	url="https://api.github.com/$$1"; \
+	attempt=1; \
+	while :; do \
+		response=$$(printf '%s\n' "$${GITHUB_TOKEN:+Authorization: Bearer $$GITHUB_TOKEN}" | \
+			curl -sS --connect-timeout 10 --max-time 60 -w '\n%{http_code}' -H @- "$$url"); \
+		status=$$(printf '%s\n' "$$response" | tail -n 1); \
+		body=$$(printf '%s\n' "$$response" | sed '$$d'); \
+		case "$$status" in \
+			2??) printf '%s\n' "$$body"; return 0 ;; \
+			000|403|429|5??) [ "$$attempt" -lt 3 ] || break ;; \
+			*) break ;; \
+		esac; \
+		printf "$(YELLOW)GET %s returned HTTP %s, retrying$(RESET)\n" "$$url" "$$status" >&2; \
+		sleep $$((attempt * 5)); \
+		attempt=$$((attempt + 1)); \
+	done; \
+	printf "$(RED)Error: GET %s returned HTTP %s:$(RESET)\n" "$$url" "$$status" >&2; \
+	printf '%s\n' "$$body" >&2; \
+	return 1; \
+}
+
 ## build: Setup frontend and build the lab-backend binary
 build: setup-frontend
 	@printf "$(CYAN)==> Building lab-backend...$(RESET)\n"
@@ -58,12 +84,14 @@ setup-frontend:
 		echo "dev" > $(FRONTEND_VERSION_FILE); \
 		printf "$(GREEN)✓ Copied $(FRONTEND_SOURCE)/dist -> $(FRONTEND_TARGET)$(RESET)\n"; \
 	else \
+		$(GITHUB_API); \
 		if [ -n "$(FRONTEND_TAG)" ]; then \
 			printf "$(YELLOW)Frontend tag: $(FRONTEND_TAG)$(RESET)\n"; \
 			RELEASE_TAG="$(FRONTEND_TAG)"; \
 		elif [ -n "$(FRONTEND_BRANCH)" ]; then \
 			printf "$(YELLOW)Frontend branch: $(FRONTEND_BRANCH)$(RESET)\n"; \
-			RELEASE_TAG=$$(curl -s "https://api.github.com/repos/$(GITHUB_REPO)/releases" | \
+			RELEASES=$$(github_api "repos/$(GITHUB_REPO)/releases") || exit 1; \
+			RELEASE_TAG=$$(printf '%s\n' "$$RELEASES" | \
 				grep -o '"tag_name": *"[^"]*"' | \
 				grep '"$(FRONTEND_BRANCH)-v' | \
 				sed 's/"tag_name": *"\([^"]*\)"/\1/' | \
@@ -71,7 +99,8 @@ setup-frontend:
 				head -1); \
 		else \
 			printf "$(YELLOW)Using latest stable release$(RESET)\n"; \
-			RELEASE_TAG=$$(curl -s "https://api.github.com/repos/$(GITHUB_REPO)/releases/latest" | \
+			LATEST=$$(github_api "repos/$(GITHUB_REPO)/releases/latest") || exit 1; \
+			RELEASE_TAG=$$(printf '%s\n' "$$LATEST" | \
 				grep '"tag_name":' | \
 				sed -E 's/.*"tag_name": *"([^"]+)".*/\1/'); \
 		fi; \
@@ -88,14 +117,15 @@ setup-frontend:
 			rm -rf .tmp/frontend-download .tmp/frontend-extract; \
 			mkdir -p .tmp/frontend-download .tmp/frontend-extract; \
 			ASSET_NAME="lab-$$RELEASE_TAG.tar.gz"; \
-			ASSET_URL=$$(curl -s "https://api.github.com/repos/$(GITHUB_REPO)/releases/tags/$$RELEASE_TAG" | \
+			RELEASE=$$(github_api "repos/$(GITHUB_REPO)/releases/tags/$$RELEASE_TAG") || exit 1; \
+			ASSET_URL=$$(printf '%s\n' "$$RELEASE" | \
 				grep "browser_download_url.*$$ASSET_NAME" | \
 				cut -d '"' -f 4); \
 			if [ -z "$$ASSET_URL" ]; then \
-				printf "$(RED)Error: Release asset $$ASSET_NAME not found$(RESET)\n"; \
+				printf "$(RED)Error: Release $$RELEASE_TAG has no asset $$ASSET_NAME$(RESET)\n"; \
 				exit 1; \
 			fi; \
-			curl -L "$$ASSET_URL" -o .tmp/frontend-download/release.tar.gz; \
+			curl -fsSL --retry 3 --connect-timeout 10 --max-time 300 "$$ASSET_URL" -o .tmp/frontend-download/release.tar.gz || exit 1; \
 			printf "$(CYAN)==> Extracting frontend...$(RESET)\n"; \
 			tar -xzf .tmp/frontend-download/release.tar.gz -C .tmp/frontend-extract; \
 			if [ ! -f ".tmp/frontend-extract/index.html" ]; then \

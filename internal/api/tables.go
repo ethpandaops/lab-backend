@@ -17,7 +17,7 @@ var _ http.Handler = (*TablesHandler)(nil)
 // TablesHandler serves GET /api/v1/{network}/tables, an index of every table the network's API serves, and
 // GET /api/v1/{network}/tables/{table}, one table's fields and filters. Both are built from the network's OpenAPI spec.
 //
-// Their patterns would conflict with the download and gas profiler routes in the server's mux, so the handler sits
+// Their patterns would conflict with the download route in the server's mux, so the handler sits
 // in front of the API proxy and passes every other request to it.
 type TablesHandler struct {
 	catalogs *tables.Service

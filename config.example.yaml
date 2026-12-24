@@ -24,6 +24,12 @@ redis:
   read_timeout: 3s
   write_timeout: 3s
   pool_size: 10
+  # With master_name set, lab-backend finds the primary through these Sentinels
+  # and follows it when they fail over, instead of connecting to address.
+  # password then authenticates to the Sentinels too.
+  # master_name: "mymaster"
+  # sentinel_addresses:
+  #   - "localhost:26379"
 
 # Leader election config
 leader:

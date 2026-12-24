@@ -11,4 +11,10 @@ type Config struct {
 	ReadTimeout  time.Duration
 	WriteTimeout time.Duration
 	PoolSize     int
+
+	// MasterName, when set, connects to the primary that the Sentinels at
+	// SentinelAddresses name, and follows it when they fail over; Address is
+	// then unused. Password authenticates to both Redis and the Sentinels.
+	MasterName        string
+	SentinelAddresses []string
 }

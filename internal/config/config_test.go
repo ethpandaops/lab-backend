@@ -171,6 +171,60 @@ func TestConfig_Validate(t *testing.T) {
 			errorMsg:    "redis.address is required",
 		},
 		{
+			name: "redis through sentinel needs no address",
+			config: &Config{
+				Server: ServerConfig{
+					Host:            "localhost",
+					Port:            8080,
+					ReadTimeout:     time.Second,
+					WriteTimeout:    time.Second,
+					ShutdownTimeout: 5 * time.Second,
+					LogLevel:        "info",
+				},
+				Redis: RedisConfig{
+					MasterName:        "mymaster",
+					SentinelAddresses: []string{"redis:26379"},
+					DialTimeout:       5 * time.Second,
+					PoolSize:          10,
+				},
+				Leader: LeaderConfig{
+					LockKey:       "lab:leader",
+					LockTTL:       10 * time.Second,
+					RenewInterval: 3 * time.Second,
+					RetryInterval: 5 * time.Second,
+				},
+				Cartographoor: cartographoor.Config{
+					SourceURL:       "https://example.com",
+					RefreshInterval: 60 * time.Second,
+					RequestTimeout:  10 * time.Second,
+				},
+				Bounds: BoundsConfig{
+					RefreshInterval: 7 * time.Second,
+					RequestTimeout:  10 * time.Second,
+				},
+			},
+			expectError: false,
+		},
+		{
+			name: "redis master name without sentinels",
+			config: &Config{
+				Server: ServerConfig{
+					Host:            "localhost",
+					Port:            8080,
+					ReadTimeout:     time.Second,
+					WriteTimeout:    time.Second,
+					ShutdownTimeout: time.Second,
+					LogLevel:        "info",
+				},
+				Redis: RedisConfig{
+					Address:    "localhost:6379",
+					MasterName: "mymaster",
+				},
+			},
+			expectError: true,
+			errorMsg:    "redis.sentinel_addresses is required with redis.master_name",
+		},
+		{
 			name: "zero read timeout",
 			config: &Config{
 				Server: ServerConfig{

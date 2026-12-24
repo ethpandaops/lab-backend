@@ -42,20 +42,40 @@ func NewClient(log logrus.FieldLogger, cfg Config) Client {
 
 // Start initializes the Redis connection pool and verifies connectivity.
 func (c *client) Start(ctx context.Context) error {
-	c.log.WithFields(logrus.Fields{
-		"address": c.cfg.Address,
-		"db":      c.cfg.DB,
-	}).Info("Initializing Redis client")
+	if c.cfg.MasterName != "" {
+		c.log.WithFields(logrus.Fields{
+			"master_name": c.cfg.MasterName,
+			"sentinels":   c.cfg.SentinelAddresses,
+			"db":          c.cfg.DB,
+		}).Info("Initializing Redis client through Sentinel")
 
-	c.client = redis.NewClient(&redis.Options{
-		Addr:         c.cfg.Address,
-		Password:     c.cfg.Password,
-		DB:           c.cfg.DB,
-		DialTimeout:  c.cfg.DialTimeout,
-		ReadTimeout:  c.cfg.ReadTimeout,
-		WriteTimeout: c.cfg.WriteTimeout,
-		PoolSize:     c.cfg.PoolSize,
-	})
+		c.client = redis.NewFailoverClient(&redis.FailoverOptions{
+			MasterName:       c.cfg.MasterName,
+			SentinelAddrs:    c.cfg.SentinelAddresses,
+			SentinelPassword: c.cfg.Password,
+			Password:         c.cfg.Password,
+			DB:               c.cfg.DB,
+			DialTimeout:      c.cfg.DialTimeout,
+			ReadTimeout:      c.cfg.ReadTimeout,
+			WriteTimeout:     c.cfg.WriteTimeout,
+			PoolSize:         c.cfg.PoolSize,
+		})
+	} else {
+		c.log.WithFields(logrus.Fields{
+			"address": c.cfg.Address,
+			"db":      c.cfg.DB,
+		}).Info("Initializing Redis client")
+
+		c.client = redis.NewClient(&redis.Options{
+			Addr:         c.cfg.Address,
+			Password:     c.cfg.Password,
+			DB:           c.cfg.DB,
+			DialTimeout:  c.cfg.DialTimeout,
+			ReadTimeout:  c.cfg.ReadTimeout,
+			WriteTimeout: c.cfg.WriteTimeout,
+			PoolSize:     c.cfg.PoolSize,
+		})
+	}
 
 	// Verify connection
 	if err := c.Ping(ctx); err != nil {

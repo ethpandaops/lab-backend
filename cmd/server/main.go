@@ -163,6 +163,9 @@ func setupInfrastructure(
 		ReadTimeout:  cfg.Redis.ReadTimeout,
 		WriteTimeout: cfg.Redis.WriteTimeout,
 		PoolSize:     cfg.Redis.PoolSize,
+
+		MasterName:        cfg.Redis.MasterName,
+		SentinelAddresses: cfg.Redis.SentinelAddresses,
 	})
 
 	if err := redisClient.Start(ctx); err != nil {

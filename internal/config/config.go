@@ -48,6 +48,11 @@ type RedisConfig struct {
 	ReadTimeout  time.Duration `yaml:"read_timeout"`
 	WriteTimeout time.Duration `yaml:"write_timeout"`
 	PoolSize     int           `yaml:"pool_size"`
+
+	// MasterName, when set, makes lab-backend ask the Sentinels at
+	// SentinelAddresses for the primary instead of connecting to Address.
+	MasterName        string   `yaml:"master_name"`
+	SentinelAddresses []string `yaml:"sentinel_addresses"`
 }
 
 // LeaderConfig holds leader election configuration.
@@ -260,7 +265,11 @@ func (c *Config) Validate() error {
 	}
 
 	// Redis is mandatory infrastructure
-	if c.Redis.Address == "" {
+	if c.Redis.MasterName != "" {
+		if len(c.Redis.SentinelAddresses) == 0 {
+			return fmt.Errorf("redis.sentinel_addresses is required with redis.master_name")
+		}
+	} else if c.Redis.Address == "" {
 		return fmt.Errorf("redis.address is required")
 	}
 

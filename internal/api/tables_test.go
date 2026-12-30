@@ -72,7 +72,7 @@ func TestTablesHandler(t *testing.T) {
 			Tables []tables.Table `json:"tables"`
 		}
 		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-		require.Len(t, body.Tables, 2)
+		require.Len(t, body.Tables, 3)
 
 		assert.Equal(t, "dim_node", body.Tables[0].Name)
 		assert.Nil(t, body.Tables[0].Bounds)

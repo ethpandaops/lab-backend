@@ -561,6 +561,11 @@ func TestProxy_ServeHTTP_HybridRouting(t *testing.T) {
 			expectedBody: `{"source":"local"}`,
 		},
 		{
+			name:         "overridden private table routes to local",
+			path:         "/api/v1/mainnet/private/fct_block",
+			expectedBody: `{"source":"local"}`,
+		},
+		{
 			name:         "non-overridden table routes to external",
 			path:         "/api/v1/mainnet/fct_attestation",
 			expectedBody: `{"source":"external"}`,
@@ -683,4 +688,53 @@ func TestProxy_ServeHTTP_OpenAPI(t *testing.T) {
 	assert.Equal(t,
 		"openapi: 3.0.3\npaths:\n    /api/v1/hoodi/fct_block:\n        get:\n            description: See /api/v1/fct_block\n    /api/v1/hoodi/dim_node:\n        get: {}\n",
 		rec.Body.String())
+}
+
+func TestProxy_ServeHTTP_PrivateTable(t *testing.T) {
+	logger := logrus.New()
+	logger.SetOutput(io.Discard)
+
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer token" {
+			w.WriteHeader(http.StatusUnauthorized)
+
+			return
+		}
+
+		w.Header().Set("Cache-Control", "private, no-store")
+		w.Write([]byte(r.URL.Path)) //nolint:errcheck // test
+	}))
+	defer backend.Close()
+
+	p := &Proxy{
+		config:         &config.Config{},
+		proxies:        make(map[string]*httputil.ReverseProxy),
+		proxyURLs:      make(map[string]string),
+		localProxies:   make(map[string]*httputil.ReverseProxy),
+		localProxyURLs: make(map[string]string),
+		localTables:    make(map[string]map[string]bool),
+		logger:         logger,
+	}
+
+	require.NoError(t, p.AddNetwork(config.NetworkConfig{Name: "hoodi", TargetURL: backend.URL}))
+
+	serve := func(token string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/hoodi/private/fct_example", http.NoBody)
+		req.Header.Set("Authorization", token)
+
+		rec := httptest.NewRecorder()
+		rec.Header().Set("Cache-Control", "public, max-age=1, s-maxage=60")
+		p.ServeHTTP(rec, req)
+
+		return rec
+	}
+
+	rec := serve("Bearer token")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "/api/v1/private/fct_example", rec.Body.String())
+	assert.Equal(t, []string{"private, no-store"}, rec.Header().Values("Cache-Control"))
+
+	rec = serve("")
+	assert.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.Empty(t, rec.Header().Values("Cache-Control"))
 }

@@ -50,10 +50,18 @@ func RewritePath(path string) (string, error) {
 	return "/api/v1" + remainingPath, nil
 }
 
-// ExtractTableName returns the first path segment from a remaining path.
-// "/fct_block" → "fct_block", "/fct_block/123" → "fct_block", "/" → "".
+// privatePrefix precedes the table name in the path of a table that needs authentication.
+const privatePrefix = "/private/"
+
+// isPrivatePath reports whether a remaining path is an endpoint that needs authentication.
+func isPrivatePath(remainingPath string) bool {
+	return strings.HasPrefix(remainingPath, privatePrefix)
+}
+
+// ExtractTableName returns the table name from a remaining path.
+// "/fct_block" → "fct_block", "/fct_block/123" → "fct_block", "/private/fct_block" → "fct_block", "/" → "".
 func ExtractTableName(remainingPath string) string {
-	trimmed := strings.TrimPrefix(remainingPath, "/")
+	trimmed := strings.TrimPrefix(strings.TrimPrefix(remainingPath, privatePrefix), "/")
 	if trimmed == "" {
 		return ""
 	}

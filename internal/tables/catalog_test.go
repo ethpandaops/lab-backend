@@ -24,6 +24,7 @@ func TestParse(t *testing.T) {
 			Path:        "/api/v1/mainnet/fct_block_head",
 			PrimaryKey:  []string{"slot_start_date_time", "slot"},
 		},
+		{Name: "fct_example", Path: "/api/v1/mainnet/private/fct_example"},
 	}, catalog.Tables())
 
 	table, ok := catalog.Table("fct_block_head")

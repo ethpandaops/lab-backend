@@ -130,6 +130,16 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/GetFctBlockHeadResponse'
                     description: OK
+    /api/v1/private/fct_example:
+        get:
+            operationId: FctExampleService_List
+            responses:
+                "200":
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListDimNodeResponse'
+                    description: OK
     /api/v1/dim_node:
         get:
             operationId: DimNodeService_List

@@ -144,7 +144,7 @@ func Parse(network string, spec []byte) (*Catalog, error) {
 		}
 
 		name := path[strings.LastIndex(path, "/")+1:]
-		c.tables = append(c.tables, buildTable(network, name, item.Get, rows))
+		c.tables = append(c.tables, buildTable(network, name, path, item.Get, rows))
 	}
 
 	sort.Slice(c.tables, func(i, j int) bool { return c.tables[i].Name < c.tables[j].Name })
@@ -183,7 +183,7 @@ func refName(ref string) string {
 	return strings.TrimPrefix(ref, "#/components/schemas/")
 }
 
-func buildTable(network, name string, op *operation, rows schema) TableDetail {
+func buildTable(network, name, path string, op *operation, rows schema) TableDetail {
 	fieldNames := make([]string, 0, len(rows.Properties))
 	for fieldName := range rows.Properties {
 		fieldNames = append(fieldNames, fieldName)
@@ -209,7 +209,7 @@ func buildTable(network, name string, op *operation, rows schema) TableDetail {
 		Table: Table{
 			Name:        name,
 			Description: rows.Description,
-			Path:        "/api/v1/" + network + "/" + name,
+			Path:        "/api/v1/" + network + strings.TrimPrefix(path, "/api/v1"),
 		},
 		Fields:     fields,
 		Parameters: []Parameter{},

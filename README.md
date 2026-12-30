@@ -128,7 +128,7 @@ GET /api/v1/mainnet/fct_block?slot_eq=1000
 GET /api/v1/sepolia/fct_attestation_correctness_by_validator_head
 ```
 
-Tables under `/api/v1/{network}/private/` need an `Authorization: Bearer` token. The token is passed through and CBT API checks it.
+The `Authorization` header is passed through. A response is never cacheable when the request has one, or when the backend sends `no-store`.
 
 **Error responses:**
 - `400` - Invalid path format

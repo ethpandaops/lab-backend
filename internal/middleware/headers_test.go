@@ -1,8 +1,12 @@
 package middleware
 
 import (
+	"io"
+	stdlog "log"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
 	"testing"
 
 	"github.com/ethpandaops/lab-backend/internal/config"
@@ -204,4 +208,70 @@ func TestHeadersWithRealHandler(t *testing.T) {
 	assert.Empty(t, rec.Header().Get("Vary"))
 	assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	assert.Equal(t, http.StatusOK, rec.Code)
+}
+
+// A response is stored only when neither the policy, the backend nor the request says otherwise.
+func TestHeadersNoStore(t *testing.T) {
+	const (
+		policy  = "public, max-age=1, s-maxage=5"
+		private = "private, no-store"
+	)
+
+	mgr, err := headers.NewManager([]config.HeaderPolicy{
+		{Name: "api", PathPattern: `^/api/`, Headers: map[string]string{"Cache-Control": policy}},
+	})
+	require.NoError(t, err)
+
+	log := logrus.New()
+	log.SetOutput(io.Discard)
+
+	tests := []struct {
+		name    string
+		backend string // Its Cache-Control, "down" when it is unreachable
+		status  int
+		token   string
+		want    []string
+	}{
+		{"public table", "", http.StatusOK, "", []string{policy}},
+		{"public table with its own caching", "max-age=30", http.StatusOK, "", []string{policy, "max-age=30"}},
+		{"table that needs a token", private, http.StatusOK, "Bearer token", []string{private}},
+		{"missing token", private, http.StatusUnauthorized, "", []string{private}},
+		{"failed query", private, http.StatusInternalServerError, "Bearer token", []string{private}},
+		{"backend that doesn't say", "", http.StatusOK, "Bearer token", []string{private}},
+		{"backend down", "down", http.StatusBadGateway, "Bearer token", []string{private}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if tt.backend != "" {
+					w.Header().Set("Cache-Control", tt.backend)
+				}
+
+				w.WriteHeader(tt.status)
+			}))
+			defer backend.Close()
+
+			if tt.backend == "down" {
+				backend.Close()
+			}
+
+			target, err := url.Parse(backend.URL)
+			require.NoError(t, err)
+
+			proxy := httputil.NewSingleHostReverseProxy(target)
+			proxy.ErrorLog = stdlog.New(io.Discard, "", 0)
+
+			req := httptest.NewRequest(http.MethodGet, "/api/v1/hoodi/fct_example", http.NoBody)
+			if tt.token != "" {
+				req.Header.Set("Authorization", tt.token)
+			}
+
+			rec := httptest.NewRecorder()
+			Headers(mgr, log)(proxy).ServeHTTP(rec, req)
+
+			assert.Equal(t, tt.status, rec.Code)
+			assert.Equal(t, tt.want, rec.Header().Values("Cache-Control"))
+		})
+	}
 }

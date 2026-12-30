@@ -134,11 +134,6 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}).Debug("Proxying request")
 	}
 
-	// Authenticated tables must not be cached: drop the header policy's Cache-Control so the backend's applies.
-	if isPrivatePath(remainingPath) {
-		w.Header().Del("Cache-Control")
-	}
-
 	// Forward request to selected backend
 	// Proxy targets are pre-configured from admin config, not user input.
 	selectedProxy.ServeHTTP(w, r)

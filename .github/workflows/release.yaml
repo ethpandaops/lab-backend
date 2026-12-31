@@ -105,23 +105,12 @@ jobs:
         uses: actions/setup-go@7a3fe6cf4cb3a834922a1244abfce67bcef6a0c5 # v6.2.0
         with:
           go-version: '1.26.10'
-
-      - name: Run apt-get update
-        run: sudo apt-get update
-
-      - name: Install cross-compiler for linux/arm64
-        run: sudo apt-get -y install gcc-aarch64-linux-gnu
-
-      - name: Install make
-        run: sudo apt-get -y install make
+          cache: true
 
       - name: Download and setup frontend
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: FRONTEND_TAG=$FRONTEND_TAG make setup-frontend
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3.7.0
 
       - name: Set up Docker Context for Buildx
         shell: bash
@@ -154,17 +143,17 @@ jobs:
           git tag "$TAG_NAME"
           git push origin "$TAG_NAME"
 
-      - name: Run GoReleaser in Docker
-        run: |
-          docker run --rm \
-            -v ${{ github.workspace }}:/workspace \
-            -w /workspace \
-            -e GITHUB_TOKEN=${{ secrets.GITHUB_TOKEN }} \
-            -v "${HOME}/.docker/config.json:/root/.docker/config.json:ro" \
-            -v /var/run/docker.sock:/var/run/docker.sock \
-            -e RELEASE_SUFFIX=${{ env.RELEASE_SUFFIX }} \
-            -e FRONTEND_TAG=${{ env.FRONTEND_TAG }} \
-            goreleaser/goreleaser-cross:v1.27.3 release --clean
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@1a80836c5c9d9e5755a25cb59ec6f45a3b5f41a8 # v7.2.1
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GORELEASER_CURRENT_TAG: ${{ env.TAG_NAME }}
+          RELEASE_SUFFIX: ${{ env.RELEASE_SUFFIX }}
+          FRONTEND_TAG: ${{ env.FRONTEND_TAG }}
 
       - name: Attest images
         id: attest

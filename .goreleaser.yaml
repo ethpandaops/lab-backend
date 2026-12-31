@@ -2,9 +2,6 @@ version: 2
 
 project_name: lab-backend
 
-before:
-  hooks:
-    - go mod tidy
 builds:
   - id: linux-amd64
     env:
@@ -58,17 +55,11 @@ changelog:
 
 dockers:
   - use: buildx
+    ids:
+      - linux-amd64
     goos: linux
     goarch: amd64
-    dockerfile: Dockerfile
-    extra_files:
-      - Makefile
-      - go.mod
-      - go.sum
-      - cmd
-      - internal
-      - web
-      - config.example.yaml
+    dockerfile: Dockerfile.goreleaser
     image_templates:
       - "ghcr.io/ethpandaops/{{ .ProjectName }}:{{ .Version }}-amd64"
       - "ghcr.io/ethpandaops/{{ .ProjectName }}:{{ if .Env.RELEASE_SUFFIX }}{{ .Env.RELEASE_SUFFIX }}-{{ end }}latest-amd64"
@@ -76,27 +67,17 @@ dockers:
       - "--platform=linux/amd64"
       - "--provenance=false"
       - "--sbom=false"
-      - "--build-arg=VERSION={{.Tag}}"
-      - "--build-arg=GIT_COMMIT={{.FullCommit}}"
-      - "--build-arg=BUILD_DATE={{.Date}}"
-      - '--build-arg=FRONTEND_VERSION={{ envOrDefault "FRONTEND_TAG" "" }}'
       - '--label=io.ethpandaops.frontend.version={{ envOrDefault "FRONTEND_TAG" "" }}'
       - "--label=org.opencontainers.image.created={{.Date}}"
       - "--label=org.opencontainers.image.title={{.ProjectName}}"
       - "--label=org.opencontainers.image.revision={{.FullCommit}}"
       - "--label=org.opencontainers.image.version={{.Version}}"
   - use: buildx
+    ids:
+      - linux-arm64
     goos: linux
     goarch: arm64
-    dockerfile: Dockerfile
-    extra_files:
-      - Makefile
-      - go.mod
-      - go.sum
-      - cmd
-      - internal
-      - web
-      - config.example.yaml
+    dockerfile: Dockerfile.goreleaser
     image_templates:
       - "ghcr.io/ethpandaops/{{ .ProjectName }}:{{ .Version }}-arm64v8"
       - "ghcr.io/ethpandaops/{{ .ProjectName }}:{{ if .Env.RELEASE_SUFFIX }}{{ .Env.RELEASE_SUFFIX }}-{{ end }}latest-arm64v8"
@@ -104,10 +85,6 @@ dockers:
       - "--platform=linux/arm64/v8"
       - "--provenance=false"
       - "--sbom=false"
-      - "--build-arg=VERSION={{.Tag}}"
-      - "--build-arg=GIT_COMMIT={{.FullCommit}}"
-      - "--build-arg=BUILD_DATE={{.Date}}"
-      - '--build-arg=FRONTEND_VERSION={{ envOrDefault "FRONTEND_TAG" "" }}'
       - '--label=io.ethpandaops.frontend.version={{ envOrDefault "FRONTEND_TAG" "" }}'
       - "--label=org.opencontainers.image.created={{.Date}}"
       - "--label=org.opencontainers.image.title={{.ProjectName}}"

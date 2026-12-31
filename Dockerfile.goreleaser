@@ -1,0 +1,9 @@
+FROM gcr.io/distroless/static-debian12:nonroot
+
+WORKDIR /app
+
+COPY --chmod=0755 lab-backend /app/lab-backend
+
+EXPOSE 8080
+
+ENTRYPOINT ["/app/lab-backend"]
